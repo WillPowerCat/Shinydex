@@ -1,0 +1,2 @@
+{"name":"shinydex","private":true,"type":"module","scripts":{"dev":"vite","build":"tsc --noEmit && vite build && node sw.mjs","preview":"vite preview"},
+"dependencies":{"@fontsource-variable/figtree":"^5","preact":"^10"},"devDependencies":{"@preact/preset-vite":"^2","typescript":"^5","vite":"^7"}}

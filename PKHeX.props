@@ -1,0 +1,7 @@
+<Project>
+  <!-- The one line to change for a new PKHeX core. A PKHeX.Core.dll placed in /core overrides it. -->
+  <PropertyGroup><PKHeXVersion>26.12.2</PKHeXVersion></PropertyGroup>
+  <PropertyGroup><LocalCore>$(MSBuildThisFileDirectory)core/PKHeX.Core.dll</LocalCore></PropertyGroup>
+  <ItemGroup Condition="!Exists('$(LocalCore)')"><PackageReference Include="PKHeX.Core" Version="$(PKHeXVersion)" /></ItemGroup>
+  <ItemGroup Condition="Exists('$(LocalCore)')"><Reference Include="PKHeX.Core"><HintPath>$(LocalCore)</HintPath></Reference></ItemGroup>
+</Project>

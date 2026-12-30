@@ -1,0 +1,39 @@
+# Weekly: when a new PKHeX.Core exists, tests it on a branch and opens an issue with the result. Never changes the live site.
+name: New PKHeX core
+on:
+  schedule: [{ cron: '23 14 * * 6' }]
+  workflow_dispatch:
+permissions: { contents: write, issues: write }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: '${{ github.token }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          now=$(grep -oP '(?<=<PKHeXVersion>)[^<]+' PKHeX.props)
+          new=$(curl -fsS https://api.nuget.org/v3-flatcontainer/pkhex.core/index.json | jq -r '.versions | map(select(test("-") | not)) | last')
+          echo "$now -> $new"
+          [[ "$new" =~ ^[0-9.]+$ ]] || exit 1
+          if [ "$now" != "$new" ] && ! git ls-remote --exit-code origin "refs/heads/core-$new" >/dev/null; then echo "new=$new" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.v.outputs.new
+        uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - if: steps.v.outputs.new
+        uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - if: steps.v.outputs.new
+        id: t
+        continue-on-error: true
+        run: |
+          sed -i 's|<PKHeXVersion>.*</PKHeXVersion>|<PKHeXVersion>${{ steps.v.outputs.new }}</PKHeXVersion>|' PKHeX.props
+          ./build.sh && cd tests && npm i --no-audit --no-fund && npx playwright install --with-deps chromium && node e2e.cjs
+      - if: steps.v.outputs.new
+        run: |
+          v='${{ steps.v.outputs.new }}'
+          git config user.name 'github-actions[bot]'; git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "core-$v"; git add PKHeX.props web/public/catalogue.json; git commit -m "Update PKHeX.Core to $v"; git push origin "core-$v"
+          link="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/main...core-$v?expand=1"
+          if [ '${{ steps.t.outcome }}' = success ]; then gh issue create -t "PKHeX $v is ready" -b "All tests pass. To publish it, open [this pull request]($link) and merge it."
+          else gh issue create -t "PKHeX $v needs a code change" -b "The tests fail with this core. The live site is unaffected. The change is on [core-$v]($link), the log is [here]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID), and AGENTS.md says what to do."; fi

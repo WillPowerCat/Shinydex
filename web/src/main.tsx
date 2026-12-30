@@ -115,7 +115,7 @@ function App({ first, settings, firstView }: { first: Data; settings?: SyncSetti
     {page === 'p' && <MonPage key="p" species={+a} id={b} />}
     {page === 'saves' && <SavesPage key="saves" />}{page === 'save' && <SavePage key={`save${a}`} id={a} />}{page === 'newsave' && <NewSave key="newsave" />}
     {page === 'trainers' && <TrainersPage key="trainers" />}{page === 'trainer' && <TrainerPage key={`t${a}`} id={a} />}
-    {page === 'map' && <MapPage key="map" at={+(a ?? 0)} />}{page === 'place' && <PlacePage key={`pl${a}`} name={a} />}
+    {page === 'map' && <MapPage key="map" at={a ? +a : undefined} />}{page === 'place' && <PlacePage key={`pl${a}`} name={a} />}
     {page === 'newhunt' && <NewHunt key="newhunt" sp={+a || undefined} />}{page === 'hunt' && <HuntPage key={`h${a}`} id={a} />}
     {page === 'hand' && <Hand key="hand" sp={+a || undefined} hunt={b} />}{page === 'edit' && <Hand key={`e${a}`} entry={a} />}
     {page === 'add' && <AddPage key="add" />}{page === 'find' && <FindPage key="find" />}{page === 'view' && <ViewPage key="view" view={view} set={changeView} />}

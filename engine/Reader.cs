@@ -6,7 +6,7 @@ using PKHeX.Core;
 namespace Shinydex;
 
 public sealed record ShinyMon(string Key, int Species, int Form, int Gender, string Name, string? FormName, string? Nickname, int Level,
-    string Game, int GameId, int Gen, string Trainer, string TrainerId, bool Mine, string? Met, string? Place, int MetLevel,
+    string Game, int GameId, int Gen, string Trainer, string TrainerId, bool Mine, string? Met, string? Place, string? Origin, int MetLevel,
     string? Ball, string? Nature, string? Ability, string? Language, string? Mark, bool Egg, string Where, string Raw, string Context, Detail Detail);
 public sealed record SaveInfo(string Id, string Game, int GameId, int Gen, string Trainer, string TrainerId, string Play, int PlayMinutes, string? Started, List<string[]> Facts, List<ShinyMon> Shinies);
 public sealed record EngineInfo(string Core);
@@ -22,7 +22,7 @@ public static class Reader
 {
     private static readonly GameStrings Text = GameInfo.GetStrings("en");
     /// <summary>Raise this when the reader learns to show more, so stored Pokémon are read again from their kept bytes.</summary>
-    private const int Revision = 2;
+    private const int Revision = 3;
     public static string Core => typeof(PKM).Assembly.GetName().Version!.ToString(3);
     public static string Version => $"{Core}+{Revision}";
 
@@ -61,16 +61,43 @@ public static class Reader
     private static ShinyMon Read(PKM pk, string where, SaveFile? sav)
     {
         var form = ShowdownParsing.GetStringFromForm(pk.Form, Text, pk.Species, pk.Context);
-        var place = pk.MetLocation == 0 ? null : GameInfo.GetLocationName(false, pk.MetLocation, pk.Format, pk.Generation, pk.Version);
+        var place = pk.MetLocation == 0 && pk is not { Format: 3, Version: not GameVersion.CXD } ? null : GameInfo.GetLocationName(false, pk.MetLocation, pk.Format, pk.Generation, pk.Version);
+        if (pk is CK3 or XK3 && place?.Split(" / ") is { Length: > 1 } both) place = both.FirstOrDefault(p => p.Contains(pk is CK3 ? "(C)" : "(XD)")) ?? place; // the two games share numbers
+        var origin = Origin(pk.MetLocation, pk.Format, pk.Generation, pk.Version, place);
         var version = sav is not null && (pk.Version == 0 || pk.Format <= 2) ? sav.Version : pk.Version; // the oldest games do not mark their Pokémon
         return new ShinyMon(Key(pk), pk.Species, pk.Form, pk.Gender, Text.Species[pk.Species], Blank(form), pk.IsNicknamed ? pk.Nickname : null,
             pk.CurrentLevel, GameName(version), (int)version, pk.Generation, pk.OriginalTrainerName, TrainerId(pk, pk.Generation),
             sav is not null && pk.ID32 == sav.ID32 && pk.OriginalTrainerName == sav.OT,
-            pk.MetDate?.ToString("yyyy-MM-dd"), Blank(place), pk.MetLevel,
+            pk.MetDate?.ToString("yyyy-MM-dd"), Blank(place), origin, pk.MetLevel,
             pk.Format > 2 ? At(Text.balllist, pk.Ball) : null, pk.Format > 2 ? At(Text.Natures, (int)pk.Nature) : null,
             pk.Format > 2 ? At(Text.Ability, pk.Ability) : null, ((LanguageID)pk.Language).ToString(),
             pk.Format >= 8 ? (pk.ShinyXor == 0 ? "Square" : "Star") : null, pk.IsEgg, where,
             Convert.ToBase64String(Bytes(pk)), pk.Context.ToString(), Details.Of(pk));
+    }
+
+    /// <summary>
+    /// What a met location says when it is not a spot in the game: event, npc, trade, old, home, go, pelago, link, raid, egg or unknown. Null for a real place.
+    /// Games keep these in number ranges of their own. Within the 30000s the meaning differs by game, so the core's wording decides.
+    /// </summary>
+    public static string? Origin(ushort at, int format, int gen, GameVersion game, string? name)
+    {
+        var n = name ?? "";
+        bool Has(string s) => n.Contains(s, StringComparison.OrdinalIgnoreCase);
+        if (game == GameVersion.GO) return "go";
+        if (format == 1) return null;
+        if (format == 2) return at switch { 0 => null, 127 => "event", 126 => "unknown", _ => null };
+        if (format == 3) return at switch { 253 => "egg", 254 => "npc", 255 => "event", _ => null };
+        if (format == 4)
+            return gen == 3 ? "old" : at switch { 0 or 2010 => "unknown", 2001 => "npc", 2002 => "trade", >= 2003 and <= 2008 => "old", >= 3000 => "event", >= 2000 => "egg", _ => null };
+        if (at is >= 59900 and <= 60000) return "home"; // a visitor whose place this game cannot name
+        return (at / 10000) switch
+        {
+            4 or 5 => "event",
+            6 => at == 65535 ? "unknown" : "egg",
+            3 => Has("NPC") ? "npc" : Has("Link Trade") ? "trade" : Has("Pokémon GO") ? "go" : Has("HOME") ? "home" : Has("Pelago") ? "pelago" : Has("picnic") ? "egg" : Has("cavern") ? "raid"
+                : Has("Pokémon Link") || Has("Radar") ? "link" : Has("region") || Has("distant") || Has("Transfer") || gen < 5 ? "old" : "unknown",
+            _ => at == 0 || Has("Faraway place") || Has("Mystery Zone") ? "unknown" : null,
+        };
     }
 
     private static List<string[]> Facts(SaveFile sav)

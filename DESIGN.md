@@ -46,7 +46,7 @@ Save file -> Web Worker (PKHeX as WebAssembly) -> list of shinies
 | Shiny | A save, or typed in | Its trainer, save and place |
 | Save | Registered by opening it, or typed in | Its trainer, shinies and hunts |
 | Trainer | Worked out from the two above | Their saves and shinies |
-| Place | Worked out from shinies | A map where one exists, and everything met there |
+| Place | Worked out from shinies | A map, and everything met there. Events, trades and transfers are not places: they show a card saying who or what they came from |
 | Hunt | Started by you | Its save, then the shiny that ended it |
 
 - A typed-in save is replaced by the real one when that file is opened. Name, notes and links carry over.
@@ -80,6 +80,7 @@ PKHeX, about 7 MB, downloads only when the first save is opened. Pictures load a
 
 - Pokémon GO is not in the shiny-availability lists.
 - Some minor forms, such as Vivillon patterns, use the standard picture.
-- No open map data was found for regions after Sinnoh.
+- Alola, Hisui, the towns of Paldea, and Galar's Wild Area and expansions are placed by hand and labelled approximate.
+- There is no map of Orre (Colosseum and XD). Two Alola places are missing: Dividing Peak Tunnel and Sandy Cave.
 - Sinnoh's map is built from where people and doors stand, so a few empty squares of routes may be missing.
 - Fan-made game versions are not supported.

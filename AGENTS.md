@@ -27,7 +27,11 @@ The original bytes of each shiny are stored. When the core version or `Revision`
 
 ## Maps
 
-`node tools/maps/build.mjs` rebuilds `web/public/maps.json` from pinned pret projects. It takes positions and names only, never artwork. A region added there appears by itself.
+`node tools/maps/build.mjs` rebuilds `web/public/maps.json` from pinned pret projects. It takes positions and names only, never artwork. A region added there appears by itself. Regions after Sinnoh are in `tools/maps/later.mjs`.
+
+- `rough` places light up a whole area. `off` says why a place has no spot. `hand` marks what was placed by eye rather than from data.
+- Coverage: `dotnet tools/data/bin/Release/net10.0/Data.dll places | node tools/maps/check.mjs`. It takes every catch location from the core, so run it after a new core to see which places are missing.
+- `Reader.Origin` decides whether a met location is a real place or an event, trade, transfer and so on. The matching text is in `Came` in `web/src/mon.tsx`. Raise `Reader.Revision` when what the reader emits changes.
 
 ## Traps
 

@@ -1,6 +1,7 @@
 // catalogue <out.json>        species, forms and shiny availability, taken from the core
 // show <save> [n]           prints what the reader finds in one save
 // try <folder>              reads every save in a folder and reports problems
+// places                    lists every place each game can record for a catch, for tools/maps/check.mjs
 // check <samples> <expected>  scans the reference saves and compares. Add --write to record new answers
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -10,6 +11,7 @@ using Shinydex;
 var opts = new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 if (args[0] == "try") { foreach (var f in Directory.GetFiles(args[1], "*", SearchOption.AllDirectories)) { var bad = new HashSet<string>(); Details.Problem = e => bad.Add(e.InnerException?.Message ?? e.Message); try { if (Reader.Scan(File.ReadAllBytes(f)) is { } s) { var u = s.Shinies.SelectMany(x => x.Detail.Sections).Where(x => x.Title == "Also recorded").SelectMany(x => x.Rows).Select(r => r[0]).Distinct(); Console.WriteLine($"{s.Game} {s.Shinies.Count} {string.Join(",", bad)} {string.Join(",", u)} | {string.Join("; ", s.Facts.Select(r => r[0] + " " + r[1]))}"); } } catch (Exception e) { Console.WriteLine($"{Path.GetFileName(f)}: {e.GetType().Name} {e.Message}"); } } return 0; }
 if (args[0] == "show") { foreach (var x in Reader.Scan(File.ReadAllBytes(args[1]))!.Shinies.Take(args.Length > 2 ? int.Parse(args[2]) : 99)) Console.WriteLine(JsonSerializer.Serialize(x with { Raw = "" }, new JsonSerializerOptions(opts) { WriteIndented = false })); return 0; }
+if (args[0] == "places") { Console.WriteLine(JsonSerializer.Serialize(Places.All(), opts)); return 0; }
 Details.Problem = e => throw new Exception("A detail could not be read", e);
 if (args[0] == "check")
 {

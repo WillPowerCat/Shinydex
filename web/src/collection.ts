@@ -1,5 +1,5 @@
 // Pure rules for the collection. No browser or PKHeX code here.
-import type { Data, Entry, Hunt, Mon, Region, Save, Scan } from './types';
+import type { Data, Entry, Hunt, Mon, Region, Spot, Save, Scan } from './types';
 
 export interface Change { data: Data; added: number; left: number; known: number; finished: Hunt[] }
 export const empty: Data = { entries: [], saves: [], hunts: [] };
@@ -66,14 +66,18 @@ export function trainers(d: Data): Map<string, Trainer> {
 }
 export const saveName = (s: Save) => s.label || s.game;
 
-export const norm = (s: string) => s.normalize('NFD').toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z0-9]/g, '');
-/** Finds the map and squares for where a Pokémon was met, if that game's region has a map. */
-export function locate(maps: Region[] | undefined, m: Pick<Mon, 'game' | 'place'>): { region: Region; cells: number[] } | undefined {
-  if (!maps || !m.place) return;
-  const games = m.game.split('/').map(norm), p = norm(m.place);
-  for (const region of maps) if (region.places[p] && region.games.some(g => games.includes(norm(g)))) return { region, cells: region.places[p] };
+export const norm = (s: string) => s.normalize('NFD').toLowerCase().replace(/\((\w|\d+|-|npc|egg)\)|\[\d+\]/g, '').replace(/[^a-z0-9]/g, ''); // the same as in tools/maps/build.mjs
+/** Finds the map and squares for where a Pokémon was met. `off` says why a known place has no spot on the map. */
+export function locate(maps: Region[] | undefined, m: Pick<Mon, 'game' | 'place' | 'origin'>): Spot | undefined {
+  if (!maps || !m.place || m.origin) return;
+  const games = m.game.split('/').map(norm), name = m.place, parts = name.match(/^(.*?) \((.{4,}|\d+|\w)\)/), keys = [...new Set([name, parts?.[2], parts?.[1], name.replace(/ \(.*/, '')].filter(Boolean).map(s => norm(s!)))];
+  const mine = maps.filter(r => r.games.some(g => games.includes(norm(g)) || norm(g) === norm(m.game))), found = (k: string) => mine.flatMap(region => region.places[k] ? [{ region, cells: region.places[k], rough: region.rough?.includes(k) }] : []);
+  // Names like "Route 9 (Circhester Bay)" hold two places. The smaller one says more.
+  const hit = found(keys[0])[0] ?? keys.flatMap(found).sort((a, b) => a.cells.length - b.cells.length)[0]; if (hit) return hit;
+  for (const region of mine) for (const k of [...keys, '']) if (region.off?.[k]) return { region, cells: [], off: region.off[k] };
 }
 
+export const live = <T extends { deleted?: boolean }>(l: T[]) => l.filter(x => !x.deleted);
 export function localDate(t = Date.now()) { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 export const days = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5) + 1;
 export const hours = (m: number) => `${Math.floor(m / 60).toLocaleString()}h ${String(m % 60).padStart(2, '0')}m`;

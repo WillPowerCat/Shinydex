@@ -1,11 +1,10 @@
 // Saves, trainers, places, hunts, finding and adding.
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { days, fromHunt, hours, localDate, locate, norm, saveName, trainerId } from './collection';
-import type { Data, Entry, Hunt, Save, View } from './types';
-import { Art, cat, close, color, Fixed, go, Item, Link, many, MapView, nice, place, Row, saveOf, Sheet, swap, Tiles, TrainerLink, useApp } from './ui';
+import { days, fromHunt, hours, live, localDate, locate, norm, saveName, trainerId } from './collection';
+import type { Data, Entry, Hunt, Region, Save, View } from './types';
+import { Art, cat, close, color, Fixed, go, Item, Link, many, MapView, nice, place, Row, saveOf, Sheet, SpotMap, swap, Tiles, TrainerLink, useApp } from './ui';
 
 const Gone = ({ what }: { what: string }) => <Sheet label="Not found" cls="small"><h2>That {what} is not here</h2><p class="dim">It may have been removed.</p></Sheet>;
-const live = <T extends { deleted?: boolean }>(l: T[]) => l.filter(x => !x.deleted);
 
 export function SavesPage() {
   const { data, pick } = useApp(), list = live(data.saves).sort((a, b) => a.scanned < b.scanned ? 1 : -1);
@@ -48,19 +47,19 @@ export function TrainerPage({ id }: { id: string }) {
     {t.entries.length > 0 && <><h3>Shinies</h3><Tiles list={t.entries} /></>}</Sheet>;
 }
 
-export function MapPage({ at = 0 }: { at?: number }) {
-  const { data, maps } = useApp(); if (!maps) return <Sheet label="Map" cls="page"><h2>Map</h2><p class="dim">Loading</p></Sheet>;
-  const region = maps[at] ?? maps[0], seen = new Map<string, { cell: number; name: string; n: number }>();
-  for (const e of live(data.entries)) { const l = locate([region], e.mon); if (!l) continue; const k = norm(e.mon.place!), o = seen.get(k); if (o) o.n++; else seen.set(k, { cell: l.cells[Math.floor(l.cells.length / 2)], name: e.mon.place!, n: 1 }); }
+export function MapPage({ at }: { at?: number }) {
+  const { data, maps: every } = useApp(), maps = every?.filter(r => r.w); if (!maps) return <Sheet label="Map" cls="page"><h2>Map</h2><p class="dim">Loading</p></Sheet>;
+  const count = (r: Region) => live(data.entries).filter(e => locate([r], e.mon)?.cells.length).length, region = (at == null ? [...maps].sort((a, b) => count(b) - count(a))[0] : maps[at]) ?? maps[0], seen = new Map<string, { cell: number; name: string; n: number }>();
+  for (const e of live(data.entries)) { const l = locate([region], e.mon); if (!l?.cells.length) continue; const k = norm(e.mon.place!), o = seen.get(k); if (o) o.n++; else seen.set(k, { cell: l.cells[Math.floor(l.cells.length / 2)], name: e.mon.place!, n: 1 }); }
   const dots = [...seen.values()].sort((a, b) => b.n - a.n);
   return <Sheet label="Map" cls="page"><h2>Map</h2><div class="pills" role="group" aria-label="Region">{maps.map((r, i) => <button aria-pressed={r === region} onClick={() => swap('map', i)}>{r.name}</button>)}</div>
     <MapView region={region} dots={dots} label={`${region.name}, places where you found shinies`} />{dots.length ? dots.map(d => <Item to={['place', d.name]} title={place(d.name)} sub={many(d.n, 'shiny', 'shinies')} />) : <p class="dim">None of your shinies were met here yet.</p>}
-    <p class="dim">Maps cover Kanto, Johto, Hoenn and Sinnoh. No open map data was found for later regions.</p></Sheet>;
+    {region.note && <p class="dim">{region.note}</p>}</Sheet>;
 }
 
 export function PlacePage({ name }: { name: string }) {
   const { data, maps } = useApp(), list = live(data.entries).filter(e => e.mon.place && norm(e.mon.place) === norm(name)), spot = list.map(e => locate(maps, e.mon)).find(Boolean);
-  return <Sheet label={place(name)} cls="page"><h2>{place(name)}</h2><p class="dim">{[spot?.region.name, [...new Set(list.map(e => e.mon.game))].join(', ')].filter(Boolean).join(' · ')}</p>{spot && <MapView region={spot.region} here={spot.cells} label={`Map of ${spot.region.name}`} />}
+  return <Sheet label={place(name)} cls="page"><h2>{place(name)}</h2><p class="dim">{[spot?.region.name, [...new Set(list.map(e => e.mon.game))].join(', ')].filter(Boolean).join(' · ')}</p>{spot && <SpotMap spot={spot} name={name} />}
     {list.length ? <><h3>{many(list.length, 'shiny', 'shinies')} met here</h3><Tiles list={list} /></> : <p class="dim">No shinies from here.</p>}</Sheet>;
 }
 
@@ -109,7 +108,7 @@ export function AddPage() {
 export function FindPage() {
   const { data, people } = useApp(), [q, setQ] = useState(''), r = useRef<HTMLInputElement>(null), s = norm(q), hit = (...t: (string | undefined)[]) => t.some(x => x && norm(x).includes(s)); useEffect(() => r.current?.focus(), []);
   const own = live(data.entries), mons = s ? cat.names.map((n, i) => [n, i + 1] as const).filter(([n, i]) => norm(n).includes(s) || String(i) === s).sort((a, b) => +norm(b[0]).startsWith(s) - +norm(a[0]).startsWith(s)).slice(0, 6) : [], nick = s ? own.filter(e => hit(e.mon.nickname)).slice(0, 4) : [];
-  const ts = s ? [...people.values()].filter(t => hit(t.name) || t.number === q.trim()).slice(0, 4) : [], ss = s ? live(data.saves).filter(x => hit(x.label, x.game, x.trainer)).slice(0, 4) : [], ps = s ? [...new Set(own.map(e => e.mon.place).filter(Boolean) as string[])].filter(p => hit(p)).slice(0, 4) : [];
+  const ts = s ? [...people.values()].filter(t => hit(t.name) || t.number === q.trim()).slice(0, 4) : [], ss = s ? live(data.saves).filter(x => hit(x.label, x.game, x.trainer)).slice(0, 4) : [], ps = s ? [...new Set(own.filter(e => !e.mon.origin).map(e => e.mon.place).filter(Boolean) as string[])].filter(p => hit(p)).slice(0, 4) : [];
   const group = (t: string, l: unknown[]) => l.length ? <><h3>{t}</h3>{l}</> : null;
   return <Sheet label="Find" cls="small tall"><h2>Find</h2><form onSubmit={e => { e.preventDefault(); (e.currentTarget.parentElement!.querySelector('a.item') as HTMLElement)?.click(); }}><label for="q">Pokémon, trainer, save or place</label><input id="q" ref={r} type="search" value={q} onInput={e => setQ(e.currentTarget.value)} autocomplete="off" enterkeyhint="search" /></form>
     {group('Pokémon', [...mons.map(([n, i]) => { const l = own.filter(e => e.mon.species === i); return <Item to={['p', i]} title={n} sub={l.length ? `${l.length} found` : 'Not found yet'} art={<Art sp={i} m={l[0]?.mon} />} />; }), ...nick.map(e => <Item to={['p', e.mon.species, e.key]} title={`“${e.mon.nickname}”`} sub={e.mon.name} art={<Art sp={e.mon.species} m={e.mon} />} />)])}

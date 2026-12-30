@@ -4,7 +4,7 @@ import { useContext, useEffect, useRef, useState } from 'preact/hooks';
 import type { ComponentChildren, JSX } from 'preact';
 import type { Trainer } from './collection';
 import { trainerId } from './collection';
-import type { Catalogue, Data, Entry, Hunt, Mon, Region, Save } from './types';
+import type { Catalogue, Data, Entry, Hunt, Mon, Region, Save, Spot } from './types';
 
 export let cat: Catalogue, tint: Record<string, string>;
 export const setup = (c: Catalogue, t: Record<string, string>) => { cat = c; tint = t; };
@@ -53,7 +53,8 @@ export const fullName = (m: Mon) => m.formName ? `${m.name} (${m.formName.replac
 export const many = (n: number, one: string, more = one + 's') => `${n.toLocaleString()} ${n === 1 ? one : more}`;
 const caps = /^[^a-z]*[A-Z]{2}[^a-z]*$/;
 /** The oldest games shout their place names. */
-export const place = (s: string) => caps.test(s) ? s.toLowerCase().replace(/(^|[\s.(-])\w/g, c => c.toUpperCase()) : s;
+/** Tidies a recorded place: drops map numbers, and capitals from the oldest games. */
+export const place = (s: string) => { s = s.replace(/ ?(\[\d+\]|\((\d+|-|C|XD|NPC|Egg)\))/g, ''); return caps.test(s) ? s.toLowerCase().replace(/(^|[\s.(-])\w/g, c => c.toUpperCase()) : s; };
 
 // ---- Pictures
 export const artKey = (sp: number, m?: Mon) => { const f = m?.form ? `${sp}-${m.form}` : m?.gender === 1 ? `${sp}f` : ''; return f && tint[f] ? f : `${sp}`; };
@@ -81,12 +82,16 @@ export const Item = ({ to, title, sub, art }: { to: (string | number)[]; title: 
 export const TrainerLink = ({ t }: { t: { trainer: string; trainerId: string } }) => t.trainer ? <Link to={['trainer', trainerId(t)]}>{t.trainer}</Link> : null;
 
 // ---- Maps are drawn from the games' own coordinates. Only the pages that need them load the file.
-export function MapView({ region, here, dots, label }: { region: Region; here?: number[]; dots?: { cell: number; name: string; n: number }[]; label: string }) {
+export function SpotMap({ spot, name }: { spot: Spot; name: string }) {
+  if (spot.off) return <p class="dim">{spot.off}</p>;
+  return <figure class="spot"><MapView region={spot.region} here={spot.cells} rough={spot.rough} label={`Map of ${spot.region.name}, ${place(name)} marked`} /><figcaption class="dim">{spot.rough ? `Somewhere in the lit part of ${spot.region.name}` : spot.region.name}{(spot.region.hand === 'all' || spot.region.hand === (spot.rough ? 'areas' : 'spots')) && '. Drawn by hand, so approximate'}</figcaption></figure>;
+}
+export function MapView({ region, here, dots, label, rough }: { region: Region; rough?: boolean; here?: number[]; dots?: { cell: number; name: string; n: number }[]; label: string }) {
   const at = (i: number) => [i % region.w, Math.floor(i / region.w)];
-  return <svg class="map" viewBox={`-.5 -.5 ${region.w + 1} ${region.h + 1}`} role={dots ? 'group' : 'img'} aria-label={label}>
+  return <svg class={`map${rough ? ' rough' : ''}${region.h > region.w * 1.4 ? ' high' : ''}`} viewBox={`-.5 -.5 ${region.w + 1} ${region.h + 1}`} role={dots ? 'group' : 'img'} aria-label={label}>
     {region.land.flatMap((row, y) => [...row].map((c, x) => c === '.' ? null : <rect key={`${x},${y}`} class={c} x={x + .06} y={y + .06} width=".88" height=".88" rx=".24" />))}
     {here?.map(i => { const [x, y] = at(i); return <rect class="here" x={x} y={y} width="1" height="1" rx=".3" />; })}
-    {here && (() => { const p = here.map(at), x = p.reduce((a, b) => a + b[0], 0) / p.length + .5, y = p.reduce((a, b) => a + b[1], 0) / p.length + .5; const near = p.reduce((a, b) => Math.hypot(b[0] + .5 - x, b[1] + .5 - y) < Math.hypot(a[0] + .5 - x, a[1] + .5 - y) ? b : a); return <circle class="ping" cx={near[0] + .5} cy={near[1] + .5} r=".9" />; })()}
-    {dots?.map(d => { const [x, y] = at(d.cell); return <a href={href('place', d.name)} aria-label={`${place(d.name)}, ${d.n}`} onClick={e => { e.preventDefault(); go('place', d.name); }}><circle class="hit" cx={x + .5} cy={y + .5} r="1.1" /><circle class="dot" cx={x + .5} cy={y + .5} r={Math.min(.95, .5 + d.n * .08)} /><title>{`${place(d.name)}: ${d.n}`}</title></a>; })}
+    {here && !rough && (() => { const p = here.map(at), x = p.reduce((a, b) => a + b[0], 0) / p.length + .5, y = p.reduce((a, b) => a + b[1], 0) / p.length + .5; const near = p.reduce((a, b) => Math.hypot(b[0] + .5 - x, b[1] + .5 - y) < Math.hypot(a[0] + .5 - x, a[1] + .5 - y) ? b : a); return <circle class="ping" cx={near[0] + .5} cy={near[1] + .5} r={Math.max(.9, region.w / 32)} />; })()}
+    {dots?.map(d => { const [x, y] = at(d.cell); return <a href={href('place', d.name)} aria-label={`${place(d.name)}, ${d.n}`} onClick={e => { e.preventDefault(); go('place', d.name); }}><circle class="hit" cx={x + .5} cy={y + .5} r={Math.max(1.1, region.w / 22)} /><circle class="dot" cx={x + .5} cy={y + .5} r={Math.min(.95, .5 + d.n * .08) * Math.max(1, region.w / 30)} /><title>{`${place(d.name)}: ${d.n}`}</title></a>; })}
   </svg>;
 }

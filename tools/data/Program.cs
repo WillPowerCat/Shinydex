@@ -1,4 +1,6 @@
 // catalogue <out.json>        species, forms and shiny availability, taken from the core
+// show <save> [n]           prints what the reader finds in one save
+// try <folder>              reads every save in a folder and reports problems
 // check <samples> <expected>  scans the reference saves and compares. Add --write to record new answers
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -6,8 +8,12 @@ using PKHeX.Core;
 using Shinydex;
 
 var opts = new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+if (args[0] == "try") { foreach (var f in Directory.GetFiles(args[1], "*", SearchOption.AllDirectories)) { var bad = new HashSet<string>(); Details.Problem = e => bad.Add(e.InnerException?.Message ?? e.Message); try { if (Reader.Scan(File.ReadAllBytes(f)) is { } s) { var u = s.Shinies.SelectMany(x => x.Detail.Sections).Where(x => x.Title == "Also recorded").SelectMany(x => x.Rows).Select(r => r[0]).Distinct(); Console.WriteLine($"{s.Game} {s.Shinies.Count} {string.Join(",", bad)} {string.Join(",", u)} | {string.Join("; ", s.Facts.Select(r => r[0] + " " + r[1]))}"); } } catch (Exception e) { Console.WriteLine($"{Path.GetFileName(f)}: {e.GetType().Name} {e.Message}"); } } return 0; }
+if (args[0] == "show") { foreach (var x in Reader.Scan(File.ReadAllBytes(args[1]))!.Shinies.Take(args.Length > 2 ? int.Parse(args[2]) : 99)) Console.WriteLine(JsonSerializer.Serialize(x with { Raw = "" }, new JsonSerializerOptions(opts) { WriteIndented = false })); return 0; }
+Details.Problem = e => throw new Exception("A detail could not be read", e);
 if (args[0] == "check")
 {
+    if (Details.Unlabelled() is { Length: > 0 } fresh) Console.WriteLine($"This core has features without a friendly label yet (they still show under Also recorded): {string.Join(", ", fresh)}");
     var now = new SortedDictionary<string, string[]>(StringComparer.Ordinal);
     foreach (var f in Directory.GetFiles(args[1], "*.sav").Order(StringComparer.Ordinal))
     {
@@ -71,9 +77,11 @@ for (ushort sp = 1; sp <= max; sp++)
             if (ShowdownParsing.GetStringFromForm(f, text2, sp, g.Sav.Context) is { Length: > 0 } n) names[f] = n;
     if (names.Count > 0) forms[sp] = Enumerable.Range(0, names.Keys.Max() + 1).Select(i => names.GetValueOrDefault(i, "")).ToArray();
 }
+int Family(ushort sp) => groups.Where(g => sp <= g.Sav.MaxSpeciesID && g.Sav.Personal.IsSpeciesInGame(sp)).Select(g => (int)EvolutionTree.GetEvolutionTree(g.Sav.Context).GetBaseSpeciesForm(sp, 0).Species).DefaultIfEmpty(sp).Min(); // the earliest stage in any game
 File.WriteAllText(args[1], JsonSerializer.Serialize(new
 {
-    core = Reader.Core,
+    core = Reader.Core, reader = Reader.Version, natures = text2.Natures.Take(25), balls = text2.balllist.Skip(1).Where(b => !string.IsNullOrWhiteSpace(b) && b != "None").Distinct(),
+    family = Enumerable.Range(1, max).Select(sp => Family((ushort)sp)),
     names = text2.Species.Skip(1).Take(max),
     games = groups.Select((g, i) => new { name = string.Join(", ", g.V.Select(Reader.GameName).Distinct()), ids = g.V.Select(v => (int)v), gen = g.Sav.Generation, shiny = string.Concat(status[i].Skip(1)) }),
     forms,

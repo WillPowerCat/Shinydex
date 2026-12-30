@@ -1,5 +1,5 @@
 // Optional sync through a private GitHub repository. Off until a repository and token are entered.
-import { merge, real } from './collection';
+import { empty, merge, real } from './collection';
 import { fromFile, toFile } from './store';
 import type { Data } from './types';
 export interface SyncSettings { repo: string; token: string }
@@ -13,7 +13,7 @@ export async function sync(s: SyncSettings, latest: () => Data): Promise<Data> {
     if (info.status === 401) throw new Error('GitHub did not accept that token. It may have expired.');
     if (!info.ok) throw new Error('GitHub could not find that repository with this token.');
     if (!(await info.json()).private) throw new Error('That repository is public. Choose a private one, so your collection stays yours.');
-    const r = await call({}, 'application/vnd.github.object+json'); let sha: string | undefined, remote: Data = { entries: [], saves: [] }, text = '';
+    const r = await call({}, 'application/vnd.github.object+json'); let sha: string | undefined, remote: Data = empty, text = '';
     if (r.ok) { sha = (await r.json()).sha; text = await (await call({}, 'application/vnd.github.raw+json')).text(); remote = fromFile(text); }
     else if (r.status !== 404) throw new Error(`GitHub answered with an error (${r.status}).`);
     const joined = merge(real(latest()), remote), next = toFile(joined);

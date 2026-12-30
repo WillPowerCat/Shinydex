@@ -3,6 +3,9 @@
 A personal collection of shiny Pokémon. Open a save file and every shiny in it appears.
 
 - Reads saves from every main series game [PKHeX](https://github.com/kwsch/PKHeX) supports, on your own device
+- Shows stats, IVs, held item, moves, ribbons and whatever else that game keeps
+- Links shinies, saves, trainers and places, with maps of Kanto, Johto, Hoenn and Sinnoh
+- Counts hunts, and ends one by itself when the shiny turns up in a save
 - Never changes or uploads a save
 - Works offline, on phones and computers
 

@@ -10,7 +10,9 @@ Your shinies on a quiet page. Tap one to learn about it. Everything else stays o
 |---|---|
 | The Pokémon are the colour | A neutral page. Each tile and detail view takes its tint from that shiny |
 | One thing at a time | The main page shows a number and pictures only |
-| Details on request | Tap for the essentials, **More** for the rest, **My hunt** for your notes |
+| Details on request | Tap for the essentials. Stats, Moves, Journey and Hunt are one tap further |
+| Everything links | Trainers, saves and places are pages. Tap a name to go there, and Back to return |
+| The view is yours | A quiet line under the number chooses shadows, order, game, save and trainer |
 
 ## How it works
 
@@ -33,8 +35,22 @@ Save file -> Web Worker (PKHeX as WebAssembly) -> list of shinies
 | Save, trainer, trainer ID | Day of the adventure | Encounters |
 | Date, place and level met | Play-time window of the catch | Time spent |
 | Ball, nature, ability, form | Whether it has left the save | Notes |
+| Stats, moves, item and each game's extras | Where it is on the map | |
 
 **Limits of the games.** No save stores how long a hunt took. Saves hold total play time only, so the app notes it at each read: a shiny that is new since the last read was caught between the two. Generations 1 to 3 store no catch date.
+
+## The things in it
+
+| Thing | Comes from | Links to |
+|---|---|---|
+| Shiny | A save, or typed in | Its trainer, save and place |
+| Save | Registered by opening it, or typed in | Its trainer, shinies and hunts |
+| Trainer | Worked out from the two above | Their saves and shinies |
+| Place | Worked out from shinies | A map where one exists, and everything met there |
+| Hunt | Started by you | Its save, then the shiny that ended it |
+
+- A typed-in save is replaced by the real one when that file is opened. Name, notes and links carry over.
+- A hunt ends when a save holds a new shiny of that evolution family, caught since the hunt began.
 
 ## Recognising the same Pokémon
 
@@ -51,7 +67,7 @@ Save file -> Web Worker (PKHeX as WebAssembly) -> list of shinies
 | Lives under `/Shinydex/` | Every address is relative |
 | Static files only | Species and game data are generated when the site is built |
 
-PKHeX, about 6 MB, downloads only when the first save is opened. Pictures load as they scroll into view.
+PKHeX, about 7 MB, downloads only when the first save is opened. Pictures load as they scroll into view.
 
 ## Sync (optional, off by default)
 
@@ -64,4 +80,6 @@ PKHeX, about 6 MB, downloads only when the first save is opened. Pictures load a
 
 - Pokémon GO is not in the shiny-availability lists.
 - Some minor forms, such as Vivillon patterns, use the standard picture.
+- No open map data was found for regions after Sinnoh.
+- Sinnoh's map is built from where people and doors stand, so a few empty squares of routes may be missing.
 - Fan-made game versions are not supported.
